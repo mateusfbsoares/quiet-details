@@ -27,9 +27,8 @@ systemctl --user start quiet-details.service || true
 cat "$STATE/status"
 cat <<EOF
 
-Last step, once: in T3 Code choose View → Use Custom Frontend… and pick this folder:
-  $STATE/frontend
-(The menu bar is hidden: press Alt to show it. If it does not appear, run
-  systemd-run --user --collect $ROOT/bin/quiet-details-activate
-then quit T3 Code; it sets the folder and reopens the app.)
+To activate the frontend with the Linux AppImage, run this while T3 Code is open:
+  systemd-run --user --collect "$ROOT/bin/quiet-details-activate"
+Then quit T3 Code completely. The job sets the frontend folder and reopens the app.
+For other desktop packages, see Manual activation in the README.
 EOF

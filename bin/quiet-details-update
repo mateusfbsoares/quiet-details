@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the official T3 Code web frontend at the exact version of your installed desktop
 # app, applies the patches in ../patches, and puts the result in a fixed folder that
-# the app loads through View -> Use Custom Frontend. Exits at once when nothing changed.
+# the app loads from its desktop settings. Exits at once when nothing changed.
 #
 #   quiet-details-update [--force]
 #
@@ -22,7 +22,7 @@ notify() {
   if command -v notify-send >/dev/null; then notify-send -a quiet-details "quiet-details" "$1" || true; fi
 }
 fail() {
-  notify "$1 Still serving the previous build. To go back to the stock UI: View → Restore Bundled Frontend."
+  notify "$1 Still serving the previous build. See Uninstall in the README to restore the bundled frontend."
   echo "failed: $1" >"$STATE/status"
   exit 1
 }

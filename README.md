@@ -10,6 +10,9 @@ Two patches for the T3 Code desktop app's web frontend:
    and a thread where you opened it remembers that.
 2. **Opening Thread details with the shortcut keeps focus in the composer**, so you can keep typing.
 
+**Requires the latest desktop nightly.** The custom frontend support used here first shipped in
+`0.1.16-nightly.20261208.5927`.
+
 They are a workaround for [Discussion #15119](https://github.com/pingdotgg/t3code/discussions/15119).
 They are not a request to merge anything upstream.
 
@@ -26,7 +29,6 @@ So that you can check what you run:
   `github.com/pingdotgg/t3code` at the exact version tag you have installed, apply the patches in
   [`patches/`](patches/), and build it on your machine.
 - The patches are short. Read them before installing, and again whenever you pull this repo.
-- Use at your own risk. To undo, choose **View → Restore Bundled Frontend** in the app.
 - **This is not just a frontend change.** The patches only touch the web UI, but the scripts that apply
   them act on your system outside T3 Code's frontend:
   - **systemd user units** (`~/.config/systemd/user/quiet-details.{service,path,timer}`) that run in the
@@ -39,8 +41,8 @@ So that you can check what you run:
     relaunches it;
   - **desktop notifications** when a build fails or a patch stops applying.
 
-  `uninstall.sh` removes the units and `~/.local/share/quiet-details/`. View → Restore Bundled Frontend
-  (or `quiet-details-activate --off`) reverts the app setting.
+  The activation script can also clear the setting with `--off`. The uninstall script removes the
+  units and `~/.local/share/quiet-details/`.
 - **The patches, scripts and this README were written by AI** (Claude Opus 5.5 in Claude Code, inside
   T3 Code) on behalf of mateusfbsoares, who tested them on Linux. That is one more reason to review
   them yourself before running them.
@@ -50,9 +52,8 @@ So that you can check what you run:
 
 ## How it works
 
-T3 Code's desktop app (a recent **nightly**, `0.1.16-nightly.20261208.5927` or newer) has
-**View → Use Custom Frontend…**, which loads a web UI from a folder you choose. The official backend
-keeps running unchanged. `bin/quiet-details-update`:
+The desktop app loads the built web UI from the directory saved in its settings.
+`bin/quiet-details-update` does the following.
 
 1. reads the installed version from `~/.t3/userdata/desktop-last-started-version`,
 2. shallow-clones the official repo at that tag (versions must match the app),
@@ -79,7 +80,8 @@ after each update (see below). Contributions of a launchd or Windows equivalent 
 
 ## Install (Linux)
 
-Requirements: `git`, `node`, `pnpm` (or `corepack`), `rsync`, systemd.
+Requirements include `git`, `node`, `pnpm` (or `corepack`), `rsync`, `jq` for activation, and systemd.
+Start the nightly once so it records its installed version.
 
 ```bash
 git clone https://github.com/mateusfbsoares/quiet-details.git
@@ -88,25 +90,57 @@ less patches/*.patch        # read what you are about to run
 ./install.sh
 ```
 
-Then, once, in T3 Code: **View → Use Custom Frontend…** and pick `~/.local/share/quiet-details/frontend`.
-On Linux the menu bar is hidden; press **Alt** to show it. If it does not appear, run
-`systemd-run --user --collect ./bin/quiet-details-activate` and quit T3 Code: it sets the folder in
-`~/.t3/userdata/desktop-settings.json` and reopens the app (AppImage installs).
+For the Linux AppImage, run this once from the cloned repo while T3 Code is still open.
+
+```bash
+systemd-run --user --collect ./bin/quiet-details-activate
+```
+
+Then quit T3 Code completely, including from the tray if it is still running there. This is how I
+activated the patched frontend on Linux. The background job waits for the app to exit, backs up
+`~/.t3/userdata/desktop-settings.json` to `desktop-settings.json.bak`, sets `customFrontend.directory`
+to the built folder, and relaunches the AppImage. If the app is already closed, the script saves the
+setting and you can reopen the app yourself. For other desktop packages, use the manual activation
+steps below.
 
 ## Manual use (macOS, Windows, or without systemd)
 
 After **each** T3 Code update:
 
-- **macOS** (untested): run `./bin/quiet-details-update`, then use View → Use Custom Frontend… with the
-  printed folder the first time.
-- **Windows**: there is no script. Check out the tag that matches your installed version
-  (`v<version>`) from `github.com/pingdotgg/t3code`, run `git apply` with each file in `patches/`,
-  run `pnpm install` and `pnpm run build` in `apps/web`, then point View → Use Custom Frontend… at
-  `apps/web/dist`.
+- **macOS** (untested) or **Linux without systemd**. Run `./bin/quiet-details-update` and use the
+  printed frontend folder.
+- **Windows** (untested). Check out the tag that matches your installed version (`v<version>`) from
+  `github.com/pingdotgg/t3code`. Run `git apply` with each file in `patches/`, run `pnpm install` from
+  the checkout root, then run `pnpm run build` in `apps/web`. Use the resulting `apps/web/dist` folder.
+
+### Manual activation
+
+Quit T3 Code completely. Back up `~/.t3/userdata/desktop-settings.json` on Linux or macOS, or
+`%USERPROFILE%\.t3\userdata\desktop-settings.json` on Windows. Add or replace the top-level
+`"customFrontend"` entry with an object containing `"directory"`. Keep the other settings in place.
+For example, the entry on Linux looks like this.
+
+```json
+"customFrontend": {
+  "directory": "/home/you/.local/share/quiet-details/frontend"
+}
+```
+
+Use the full, resolved path to the folder containing the built `index.html`. On Windows, escape
+backslashes in the JSON path. Save the file and reopen the app. Repeat this step if your build folder
+moves.
 
 ## Uninstall
 
-In T3 Code choose **View → Restore Bundled Frontend**, then run `./uninstall.sh`.
+On Linux with the AppImage, run the following from the cloned repo while T3 Code is open.
+
+```bash
+systemd-run --user --collect ./bin/quiet-details-activate --off
+```
+
+Quit T3 Code completely. Once it reopens with the bundled frontend, run `./uninstall.sh` to remove the
+systemd units and build. If you activated manually, quit the app and remove the top-level
+`"customFrontend"` entry from the settings file before reopening it.
 
 ## License
 
