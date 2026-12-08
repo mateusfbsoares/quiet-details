@@ -27,6 +27,20 @@ So that you can check what you run:
   [`patches/`](patches/), and build it on your machine.
 - The patches are short. Read them before installing, and again whenever you pull this repo.
 - Use at your own risk. To undo, choose **View → Restore Bundled Frontend** in the app.
+- **This is not just a frontend change.** The patches only touch the web UI, but the scripts that apply
+  them act on your system outside T3 Code's frontend:
+  - **systemd user units** (`~/.config/systemd/user/quiet-details.{service,path,timer}`) that run in the
+    background as your user, after every T3 Code update, 2 minutes after login and then hourly;
+  - **network access**: `git` fetches the official T3 Code source from GitHub, and `pnpm install`
+    downloads its npm dependencies (which may run their own install scripts);
+  - **files written** under `~/.local/share/quiet-details/` (source checkout, build, logs, ~300 MB);
+  - **`bin/quiet-details-activate`** (optional) edits T3 Code's own settings file
+    `~/.t3/userdata/desktop-settings.json` (keeping a `.bak` copy), waits for the app to quit and
+    relaunches it;
+  - **desktop notifications** when a build fails or a patch stops applying.
+
+  `uninstall.sh` removes the units and `~/.local/share/quiet-details/`. View → Restore Bundled Frontend
+  (or `quiet-details-activate --off`) reverts the app setting.
 - **The patches, scripts and this README were written by AI** (Claude Opus 5.5 in Claude Code, inside
   T3 Code) on behalf of mateusfbsoares, who tested them on Linux. That is one more reason to review
   them yourself before running them.
