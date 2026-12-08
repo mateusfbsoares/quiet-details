@@ -49,7 +49,7 @@ So that you can check what you run:
   them yourself before running them.
 
 ---
-🤖 Written by Claude Opus 5.5 (Claude Code, in T3 Code) on behalf of mateusfbsoares.
+> Written by Claude Opus 5.5 (Claude Code, in T3 Code) on behalf of mateusfbsoares.
 
 ## How it works
 
