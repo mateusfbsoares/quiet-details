@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/components/chat/useRightPanelActions.ts b/apps/web/src/components/chat/useRightPanelActions.ts
+index 79deb1d5..10d1ca55 100644
+--- a/apps/web/src/components/chat/useRightPanelActions.ts
++++ b/apps/web/src/components/chat/useRightPanelActions.ts
+@@ -275,8 +275,8 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
+         activeThreadRef,
+         "inline",
+       );
+-      if (!open) requestWorkspaceFocus({ area: "details" });
+-      else if (document.activeElement?.closest('[data-workspace-area="details"]'))
++      // Opening leaves focus where it is (e.g. the composer); only closing moves it back.
++      if (open && document.activeElement?.closest('[data-workspace-area="details"]'))
+         requestWorkspaceContentFocus();
+     }
+     store.toggleThreadPanel(activeThreadRef, threadPanelPresentation);

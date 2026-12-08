@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Points T3 Code's desktop app at the patched frontend folder (or back to the bundled
+# one with --off). The app rewrites its settings file while running, so this waits
+# until T3 Code is fully closed, edits the file, then relaunches the AppImage.
+#
+#   quiet-details-activate [--off]
+# Linux only. Run it detached, then quit T3 Code:
+#   systemd-run --user --collect quiet-details-activate
+set -euo pipefail
+
+SETTINGS=${T3_DESKTOP_SETTINGS:-$HOME/.t3/userdata/desktop-settings.json}
+FRONTEND=${QUIET_DETAILS_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/quiet-details}/frontend
+PATTERN='[T]3-Code[^/]*\.AppImage|/\.mount_T3-Cod'
+
+log() { echo "[quiet-details] $*"; }
+notify() { log "$1"; command -v notify-send >/dev/null && notify-send -a "quiet-details" "quiet-details" "$1" || true; }
+
+# Remember how to relaunch before the app goes away.
+appimage=""
+if pid=$(pgrep -fo "$PATTERN"); then
+  appimage=$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | sed -n 's/^APPIMAGE=//p' | head -1)
+  notify "Quit T3 Code now. Its frontend setting will be changed, then it reopens by itself."
+  while pgrep -f "$PATTERN" >/dev/null; do sleep 1; done
+  sleep 2
+fi
+
+if [[ ${1:-} == --off ]]; then
+  filter='del(.customFrontend)'
+else
+  [[ -f $FRONTEND/index.html ]] || { notify "No build in $FRONTEND yet. Run quiet-details-update first."; exit 1; }
+  dir=$(readlink -f "$FRONTEND")
+  filter=".customFrontend = {directory: \"$dir\"}"
+fi
+mkdir -p "$(dirname "$SETTINGS")"
+[[ -s $SETTINGS ]] || echo '{}' >"$SETTINGS"
+cp "$SETTINGS" "$SETTINGS.bak"
+jq "$filter" "$SETTINGS" >"$SETTINGS.tmp" && mv -f "$SETTINGS.tmp" "$SETTINGS"
+log "settings: $(jq -c '.customFrontend // "bundled"' "$SETTINGS")"
+
+if [[ -n $appimage && -x $appimage ]]; then
+  setsid "$appimage" >/dev/null 2>&1 </dev/null &
+  notify "T3 Code relaunched with the $([[ ${1:-} == --off ]] && echo bundled || echo custom) frontend."
+fi

@@ -1,0 +1,8 @@
+[Unit]
+Description=quiet-details: rebuild the patched T3 Code frontend for the installed version
+
+[Service]
+Type=oneshot
+Nice=10
+Environment=PATH=@PATH@
+ExecStart=@BIN@

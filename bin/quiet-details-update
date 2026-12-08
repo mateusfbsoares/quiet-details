@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Builds the official T3 Code web frontend at the exact version of your installed desktop
+# app, applies the patches in ../patches, and puts the result in a fixed folder that
+# the app loads through View -> Use Custom Frontend. Exits at once when nothing changed.
+#
+#   quiet-details-update [--force]
+#
+# Needs: git, node, pnpm (or corepack), rsync. Linux is tested; macOS should work when
+# run by hand.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+STATE=${QUIET_DETAILS_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/quiet-details}
+SRC=$STATE/src
+OUT=$STATE/frontend
+VERSION_FILE=${T3_VERSION_FILE:-$HOME/.t3/userdata/desktop-last-started-version}
+REPO=https://github.com/pingdotgg/t3code
+
+log() { echo "[quiet-details] $*"; }
+notify() {
+  log "$1"
+  if command -v notify-send >/dev/null; then notify-send -a quiet-details "quiet-details" "$1" || true; fi
+}
+fail() {
+  notify "$1 Still serving the previous build. To go back to the stock UI: View → Restore Bundled Frontend."
+  echo "failed: $1" >"$STATE/status"
+  exit 1
+}
+
+mkdir -p "$STATE" "$OUT"
+if command -v flock >/dev/null; then
+  exec 9>"$STATE/lock"
+  flock 9
+fi
+
+# pnpm directly, or through corepack. The repo pins its pnpm version in package.json.
+if command -v pnpm >/dev/null; then
+  PNPM=(pnpm)
+elif command -v corepack >/dev/null; then
+  PNPM=(corepack pnpm)
+else
+  fail "Neither pnpm nor corepack found on PATH."
+fi
+command -v node >/dev/null || fail "node not found on PATH."
+command -v rsync >/dev/null || fail "rsync not found on PATH."
+
+[[ -r $VERSION_FILE ]] || fail "Cannot read $VERSION_FILE. Start T3 Code once first."
+version=$(tr -d '[:space:]' <"$VERSION_FILE")
+tag="v$version"
+patch_hash=$(cat "$ROOT"/patches/*.patch 2>/dev/null | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)
+stamp="$tag $patch_hash"
+
+if [[ ${1:-} != --force && -f $STATE/stamp && $(<"$STATE/stamp") == "$stamp" && -f $OUT/index.html ]]; then
+  log "up to date ($stamp)"
+  exit 0
+fi
+log "building $stamp"
+
+# Shallow checkout of exactly the installed version; node_modules is kept between runs.
+if [[ ! -d $SRC/.git ]]; then
+  git init -q "$SRC"
+  git -C "$SRC" remote add origin "$REPO"
+fi
+git -C "$SRC" fetch -q --depth 1 --no-tags origin "refs/tags/$tag:refs/tags/$tag" || fail "Cannot fetch tag $tag."
+git -C "$SRC" -c advice.detachedHead=false checkout -q -f "$tag"
+git -C "$SRC" clean -fdq
+{ git -C "$SRC" tag -l | grep -vxF "$tag" || true; } | xargs -r git -C "$SRC" tag -d >/dev/null
+git -C "$SRC" reflog expire --expire=now --all
+git -C "$SRC" gc -q --prune=now
+
+# If a patch no longer applies, build plain upstream so the UI still matches the app.
+patched=all
+for p in "$ROOT"/patches/*.patch; do
+  [[ -e $p ]] || continue
+  if git -C "$SRC" apply --check "$p" 2>/dev/null; then
+    git -C "$SRC" apply "$p"
+  else
+    patched=partial
+    notify "Patch $(basename "$p") no longer applies to $tag and was skipped."
+  fi
+done
+
+cd "$SRC"
+"${PNPM[@]}" install --frozen-lockfile --filter '@t3tools/web...' >"$STATE/install.log" 2>&1 \
+  || fail "pnpm install failed for $tag (see $STATE/install.log)."
+(cd apps/web && "${PNPM[@]}" run build) >"$STATE/build.log" 2>&1 \
+  || fail "Web build failed for $tag (see $STATE/build.log)."
+[[ -f apps/web/dist/index.html ]] || fail "Build for $tag produced no index.html."
+
+# The app watches $OUT and reloads on change. index.html goes last so a reload never
+# sees an index that points at assets that are not there yet.
+rsync -a --delete --exclude /index.html apps/web/dist/ "$OUT/"
+cp apps/web/dist/index.html "$OUT/index.html.tmp"
+mv -f "$OUT/index.html.tmp" "$OUT/index.html"
+
+echo "$stamp" >"$STATE/stamp"
+echo "ok: $tag patches=$patched $(date '+%Y-%m-%dT%H:%M:%S%z')" >"$STATE/status"
+log "done: $tag (patches: $patched). Frontend folder: $OUT"

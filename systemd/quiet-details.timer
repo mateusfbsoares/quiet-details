@@ -1,0 +1,10 @@
+[Unit]
+Description=quiet-details: retry the build (no-op when up to date)
+
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=1h
+Unit=quiet-details.service
+
+[Install]
+WantedBy=timers.target

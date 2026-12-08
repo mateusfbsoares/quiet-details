@@ -1,0 +1,9 @@
+[Unit]
+Description=quiet-details: watch for T3 Code version changes
+
+[Path]
+PathChanged=%h/.t3/userdata/desktop-last-started-version
+Unit=quiet-details.service
+
+[Install]
+WantedBy=default.target
