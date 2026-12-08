@@ -9,6 +9,7 @@ Two patches for the T3 Code desktop app's web frontend:
 1. **Thread details starts closed on new threads.** The toggle button and its shortcut still open it,
    and a thread where you opened it remembers that.
 2. **Opening Thread details with the shortcut keeps focus in the composer**, so you can keep typing.
+   On Linux, the default shortcut is `Ctrl+Shift+B`.
 
 **Requires the latest desktop nightly.** The custom frontend support used here first shipped in
 `0.1.16-nightly.20261208.5927`.
