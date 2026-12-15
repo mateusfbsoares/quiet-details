@@ -14,6 +14,10 @@ Two patches for the T3 Code desktop app's web frontend:
 **Requires the latest desktop nightly.** The custom frontend support used here first shipped in
 `0.1.16-nightly.20261208.5927`.
 
+**Made for `0.1.16-nightly.20261208.5927`.** Both patches were written and tested against that exact
+version. On a later version a patch may stop applying; the update script then builds plain upstream
+and notifies you.
+
 They are a workaround for [Discussion #15119](https://github.com/pingdotgg/t3code/discussions/15119).
 They are not a request to merge anything upstream.
 
