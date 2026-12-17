@@ -2,7 +2,7 @@
 Description=quiet-details: watch for T3 Code version changes
 
 [Path]
-PathChanged=%h/.t3/userdata/desktop-last-started-version
+PathChanged=%h/.t3/userdata/server-runtime.json
 Unit=quiet-details.service
 
 [Install]

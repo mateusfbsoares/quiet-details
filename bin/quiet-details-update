@@ -13,7 +13,9 @@ ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 STATE=${QUIET_DETAILS_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/quiet-details}
 SRC=$STATE/src
 OUT=$STATE/frontend
-VERSION_FILE=${T3_VERSION_FILE:-$HOME/.t3/userdata/desktop-last-started-version}
+RUNTIME_FILE=${T3_RUNTIME_FILE:-$HOME/.t3/userdata/server-runtime.json}
+T3_CLI=${T3_CLI:-$HOME/.t3/bin/t3}
+LEGACY_VERSION_FILE=$HOME/.t3/userdata/desktop-last-started-version
 REPO=https://github.com/pingdotgg/t3code
 
 log() { echo "[quiet-details] $*"; }
@@ -44,8 +46,34 @@ fi
 command -v node >/dev/null || fail "node not found on PATH."
 command -v rsync >/dev/null || fail "rsync not found on PATH."
 
-[[ -r $VERSION_FILE ]] || fail "Cannot read $VERSION_FILE. Start T3 Code once first."
-version=$(tr -d '[:space:]' <"$VERSION_FILE")
+detect_version() {
+  local v=""
+  if [[ -n ${T3_VERSION_FILE:-} ]]; then
+    [[ -r $T3_VERSION_FILE ]] && v=$(tr -d '[:space:]' <"$T3_VERSION_FILE")
+  else
+    if [[ -r $RUNTIME_FILE ]]; then
+      v=$(sed -n 's/.*"serverVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$RUNTIME_FILE" | head -n 1 | tr -d '[:space:]')
+    fi
+    if [[ -z $v ]]; then
+      local cli=""
+      if [[ -x $T3_CLI ]]; then
+        cli=$T3_CLI
+      elif command -v t3 >/dev/null 2>&1; then
+        cli=$(command -v t3)
+      fi
+      if [[ -n $cli ]]; then
+        v=$("$cli" --version 2>/dev/null | head -n 1 | sed -E 's/^t3[[:space:]]+v?//' | tr -d '[:space:]' || true)
+      fi
+    fi
+    if [[ -z $v && -r $LEGACY_VERSION_FILE ]]; then
+      v=$(tr -d '[:space:]' <"$LEGACY_VERSION_FILE")
+    fi
+  fi
+  printf '%s' "${v#v}"
+}
+
+version=$(detect_version)
+[[ -n $version ]] || fail "Cannot detect installed T3 Code version. Start T3 Code once first."
 tag="v$version"
 patch_hash=$(cat "$ROOT"/patches/*.patch 2>/dev/null | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)
 stamp="$tag $patch_hash"

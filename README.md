@@ -60,7 +60,7 @@ So that you can check what you run:
 The desktop app loads the built web UI from the directory saved in its settings.
 `bin/quiet-details-update` does the following.
 
-1. reads the installed version from `~/.t3/userdata/desktop-last-started-version`,
+1. reads the installed version from `~/.t3/userdata/server-runtime.json` (falling back to `~/.t3/bin/t3 --version` when the app is closed, or `~/.t3/userdata/desktop-last-started-version` on older builds),
 2. shallow-clones the official repo at that tag (versions must match the app),
 3. applies `patches/*.patch` (if one no longer applies, it builds plain upstream and tells you),
 4. builds `apps/web` and syncs it into `~/.local/share/quiet-details/frontend`.
@@ -73,7 +73,7 @@ once.
 The frontend must be rebuilt **after every T3 Code update**, or the UI and the app drift apart. On
 Linux, `install.sh` sets that up with **systemd user units**, which run outside the app:
 
-- `quiet-details.path` watches the installed-version file and starts the rebuild when it changes,
+- `quiet-details.path` watches `~/.t3/userdata/server-runtime.json` and starts the rebuild when it changes,
 - `quiet-details.timer` retries 2 minutes after login and then hourly (a no-op when up to date),
 - `quiet-details.service` runs `bin/quiet-details-update`.
 
