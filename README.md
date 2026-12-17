@@ -1,4 +1,10 @@
-# quiet-details
+# quiet-details (archived)
+
+**Moved to [Quiet Details in t3-patches](https://github.com/mateusfbsoares/t3-patches/tree/main/patches/frontend/quiet-details).** Both patches are maintained there. The instructions below describe the retired installer.
+
+To migrate, choose **View → Restore Bundled Frontend** in T3 Code, then run `./uninstall.sh` from this old checkout to remove its background units. Follow the [new installation guide](https://github.com/mateusfbsoares/t3-patches#install-on-linux), use `./install.sh quiet-details` and activate the new folder.
+
+## Original documentation
 
 > **Unofficial.** This project is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 > It contains small patches to the MIT-licensed T3 Code source and scripts that apply them on your
@@ -151,3 +157,7 @@ systemd units and build. If you activated manually, quit the app and remove the 
 
 MIT. See [LICENSE](LICENSE). The patches modify code from the T3 Code repository, which is
 MIT-licensed; its copyright notice is included in LICENSE.
+
+---
+
+> Migration notice written by GPT-6.3 Astra (Codex, in T3 Code) on behalf of mateusfbsoares.
