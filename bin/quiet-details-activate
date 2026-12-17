@@ -10,17 +10,45 @@ set -euo pipefail
 
 SETTINGS=${T3_DESKTOP_SETTINGS:-$HOME/.t3/userdata/desktop-settings.json}
 FRONTEND=${QUIET_DETAILS_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/quiet-details}/frontend
-PATTERN='[T]3-Code[^/]*\.AppImage|/\.mount_T3-Cod'
+PATTERN=${T3_APP_PATTERN:-'[T]3-Code[^/]*\.AppImage|/\.mount_T3-Cod'}
+T3_CLI=${T3_CLI:-$HOME/.t3/bin/t3}
 
 log() { echo "[quiet-details] $*"; }
 notify() { log "$1"; command -v notify-send >/dev/null && notify-send -a "quiet-details" "quiet-details" "$1" || true; }
 
+detect_appimage() {
+  if [[ -n ${T3_APPIMAGE:-} && -x $T3_APPIMAGE ]]; then
+    printf '%s' "$T3_APPIMAGE"
+    return
+  fi
+  local p arg env_app
+  for p in $(pgrep -f "$PATTERN" 2>/dev/null || true); do
+    arg=$(tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | head -n 1 || true)
+    if [[ $arg == *.AppImage && -x $arg ]]; then
+      printf '%s' "$arg"
+      return
+    fi
+    env_app=$(tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | sed -n 's/^APPIMAGE=//p' | head -n 1 || true)
+    if [[ -n $env_app && -x $env_app ]]; then
+      printf '%s' "$env_app"
+      return
+    fi
+  done
+  if [[ -r $T3_CLI ]]; then
+    arg=$(sed -n "s/^app='\\(.*\\)'$/\\1/p" "$T3_CLI" | head -n 1 || true)
+    if [[ -n $arg && -x $arg ]]; then
+      printf '%s' "$arg"
+      return
+    fi
+  fi
+}
+
 # Remember how to relaunch before the app goes away.
 appimage=""
-if pid=$(pgrep -fo "$PATTERN"); then
-  appimage=$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | sed -n 's/^APPIMAGE=//p' | head -1)
+if pgrep -f "$PATTERN" >/dev/null 2>&1; then
+  appimage=$(detect_appimage)
   notify "Quit T3 Code now. Its frontend setting will be changed, then it reopens by itself."
-  while pgrep -f "$PATTERN" >/dev/null; do sleep 1; done
+  while pgrep -f "$PATTERN" >/dev/null 2>&1; do sleep 1; done
   sleep 2
 fi
 
@@ -38,6 +66,11 @@ jq "$filter" "$SETTINGS" >"$SETTINGS.tmp" && mv -f "$SETTINGS.tmp" "$SETTINGS"
 log "settings: $(jq -c '.customFrontend // "bundled"' "$SETTINGS")"
 
 if [[ -n $appimage && -x $appimage ]]; then
-  setsid "$appimage" >/dev/null 2>&1 </dev/null &
+  if command -v systemd-run >/dev/null 2>&1 && [[ -S "${XDG_RUNTIME_DIR:-}/systemd/private" ]]; then
+    # Launch in its own transient unit so systemd does not kill it when this unit exits.
+    systemd-run --user --collect --quiet "$appimage"
+  else
+    setsid "$appimage" >/dev/null 2>&1 </dev/null &
+  fi
   notify "T3 Code relaunched with the $([[ ${1:-} == --off ]] && echo bundled || echo custom) frontend."
 fi
